@@ -10,11 +10,12 @@ import net.mebahel.zombiehorde.platform.ForgeEventBridge;
 import net.mebahel.zombiehorde.platform.Platform;
 import net.mebahel.zombiehorde.util.ZombieHordeManager;
 import net.mebahel.zombiehorde.config.ZombieHordeModConfig;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,15 +25,16 @@ import java.io.File;
 public class MebahelZombieHorde {
 	/** Identifiant Fabric : dossier et fichiers de config, identifiants reseau. Garde tel quel pour partager la config avec Fabric. */
 	public static final String MOD_ID = "mebahel-zombie-horde";
-	/** Identifiant du mod pour Forge (sans tirets) et pour Mebahel's API, qui retrouve le mod dans la liste du chargeur. */
+	/** Identifiant du mod pour NeoForge (sans tirets) et pour Mebahel's API, qui retrouve le mod dans la liste du chargeur. */
 	public static final String LOADER_ID = "mebahelzombiehorde";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	public MebahelZombieHorde() {
+	public MebahelZombieHorde(IEventBus modEventBus) {
 		ForgeEventBridge.register();
+		modEventBus.addListener(net.mebahel.zombiehorde.config.HordeConfigSync::registerPayloads);
 		onInitialize();
 		// les classes client (ecrans) ne sont chargees que sur le client
-		DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> MebahelZombieHordeClient::onInitializeClient);
+		if (FMLEnvironment.dist == Dist.CLIENT) MebahelZombieHordeClient.onInitializeClient();
 	}
 
 	private static void onInitialize() {
@@ -47,7 +49,7 @@ public class MebahelZombieHorde {
 		ZombieHordeConfigReadmeGenerator.generate(configDir);
 		ZombieHordeManager.register();
 
-		MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> {
+		NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> {
 			SpawnHordeCommand.register(event.getDispatcher());
 			ReloadConfigCommand.register(event.getDispatcher());
 			HordeInfoCommand.register(event.getDispatcher());
