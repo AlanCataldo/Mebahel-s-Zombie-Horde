@@ -1,8 +1,8 @@
 package net.mebahel.zombiehorde.util;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 
 public interface IPatrolData {
     void setHordeEntityPatrolLeader(boolean isLeader);
@@ -19,21 +19,21 @@ public interface IPatrolData {
 
     boolean isHordeEntityPartOfSamePatrol(IPatrolData other);
 
-    default void writeToNbt(NbtCompound nbt) {
+    default void writeToNbt(CompoundTag nbt) {
         nbt.putString("PatrolUUID", this.getHordeEntityPatrolId());
         nbt.putBoolean("PatrolLeader", this.isHordeEntityPatrolLeader());
         nbt.putBoolean("Patrolling", this.isHordeEntityPatrolling());
 
         BlockPos target = this.getHordeEntityPatrolTarget();
         if (target != null) {
-            nbt.put("PatrolTarget", NbtHelper.fromBlockPos(target));
+            nbt.put("PatrolTarget", NbtUtils.writeBlockPos(target));
         }
     }
 
-    default void readFromNbt(NbtCompound nbt) {
+    default void readFromNbt(CompoundTag nbt) {
         this.setHordeEntityPatrolId(nbt.getString("PatrolUUID"));
         this.setHordeEntityPatrolLeader(nbt.getBoolean("PatrolLeader"));
         this.setHordeEntityPatrolling(nbt.getBoolean("Patrolling"));
-        NbtHelper.toBlockPos(nbt, "PatrolTarget").ifPresent(this::setHordeEntityPatrolTarget);
+        NbtUtils.readBlockPos(nbt, "PatrolTarget").ifPresent(this::setHordeEntityPatrolTarget);
     }
 }

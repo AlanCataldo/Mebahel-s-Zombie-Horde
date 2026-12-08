@@ -2,11 +2,11 @@ package net.mebahel.zombiehorde.config;
 
 import com.google.gson.*;
 import com.mojang.serialization.Codec;
-import net.fabricmc.loader.api.FabricLoader;
+import net.mebahel.zombiehorde.platform.Platform;
 import net.mebahel.zombiehorde.MebahelZombieHorde;
 import net.mebahelsapi.config.*;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import java.lang.reflect.*;
 import java.nio.file.*;
@@ -55,18 +55,18 @@ public final class HordeConfigEditor implements MebahelConfigHandler<String> {
             JsonObject root=JsonParser.parseString(json).getAsJsonObject(); check(root); checkRegistered(root);
             if(HordeConfigSync.server != null) {
                 MinecraftServer server=HordeConfigSync.server;
-                Set<String> dimensions=new HashSet<>();server.getWorldRegistryKeys().forEach(k -> dimensions.add(k.getValue().toString()));
-                var biomes=server.getRegistryManager().get(net.minecraft.registry.RegistryKeys.BIOME);
+                Set<String> dimensions=new HashSet<>();server.levelKeys().forEach(k -> dimensions.add(k.location().toString()));
+                var biomes=server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
                 Set<String> checked=new HashSet<>();
                 for(JsonElement e:root.getAsJsonArray("hordes")) {
                     JsonObject h=e.getAsJsonObject();
                     for(JsonElement d:h.getAsJsonArray("dimensions")) require(dimensions.contains(d.getAsString()),"Dimension inconnue : "+d.getAsString());
-                    if(h.has("biomes")) for(JsonElement b:h.getAsJsonArray("biomes")) require(biomes.containsId(Identifier.of(b.getAsString())),"Biome inconnu : "+b.getAsString());
+                    if(h.has("biomes")) for(JsonElement b:h.getAsJsonArray("biomes")) require(biomes.containsKey(ResourceLocation.parse(b.getAsString())),"Biome inconnu : "+b.getAsString());
                     for(JsonElement m:h.getAsJsonArray("mobTypes")) {
                         String id=m.getAsJsonObject().get("id").getAsString();
                         if(checked.add(id)) {
-                            var entity=Registries.ENTITY_TYPE.get(Identifier.of(id)).create(server.getOverworld());
-                            require(entity instanceof net.minecraft.entity.mob.MobEntity,"Cette entité n’est pas une créature : "+id);
+                            var entity=BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).create(server.overworld());
+                            require(entity instanceof net.minecraft.world.entity.Mob,"Cette entité n’est pas une créature : "+id);
                         }
                     }
                 }
@@ -80,8 +80,8 @@ public final class HordeConfigEditor implements MebahelConfigHandler<String> {
         if(element.isJsonArray()) {for(JsonElement child:element.getAsJsonArray()) checkRegistered(child);}
         else if(element.isJsonObject()) {
             JsonObject o=element.getAsJsonObject();
-            if(o.has("id")) require(Registries.ENTITY_TYPE.containsId(Identifier.of(o.get("id").getAsString())),"Créature inconnue : "+o.get("id").getAsString());
-            if(o.has("itemId")) require(Registries.ITEM.containsId(Identifier.of(o.get("itemId").getAsString())),"Objet inconnu : "+o.get("itemId").getAsString());
+            if(o.has("id")) require(BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(o.get("id").getAsString())),"Créature inconnue : "+o.get("id").getAsString());
+            if(o.has("itemId")) require(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(o.get("itemId").getAsString())),"Objet inconnu : "+o.get("itemId").getAsString());
             for(JsonElement child:o.asMap().values()) checkRegistered(child);
         }
     }
@@ -95,7 +95,7 @@ public final class HordeConfigEditor implements MebahelConfigHandler<String> {
     private static void integer(JsonObject o, String key, int min, int max) {
         double n = number(o, key, min, max); require(n == Math.rint(n), key + " : entier requis");
     }
-    private static void id(String s) { require(Identifier.tryParse(s) != null, "Identifiant invalide : " + s); }
+    private static void id(String s) { require(ResourceLocation.tryParse(s) != null, "Identifiant invalide : " + s); }
     public static void check(JsonObject root) {
         require(root.keySet().equals(Set.of("settings", "hordes")), "Configuration incomplète");
         JsonObject s = root.getAsJsonObject("settings");
@@ -147,7 +147,7 @@ public final class HordeConfigEditor implements MebahelConfigHandler<String> {
         HordeMemberModConfig.hordeCompositions = new ArrayList<>(Arrays.asList(GSON.fromJson(root.get("hordes"), HordeMemberModConfig.HordeComposition[].class)));
     }
     @Override public void save() throws Exception {
-        Path DIRECTORY = FabricLoader.getInstance().getConfigDir().resolve(MebahelZombieHorde.MOD_ID);
+        Path DIRECTORY = Platform.configDir().resolve(MebahelZombieHorde.MOD_ID);
         Files.createDirectories(DIRECTORY);
         // Stage both files before replacing either, retaining originals if the second move fails.
         Path settings = DIRECTORY.resolve(MebahelZombieHorde.MOD_ID + "_config.json");

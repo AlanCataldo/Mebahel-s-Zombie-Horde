@@ -1,20 +1,20 @@
 package net.mebahel.zombiehorde.mixin;
 
-import net.minecraft.entity.ai.goal.GoalSelector;
-import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public interface MobEntityAccessor {
 
     @Accessor("goalSelector")
     GoalSelector getGoalSelector();
 
     // dans MobEntityAccessor.java
-    @Accessor("persistent")
-    void mebahel$setPersistentFlag(boolean value);
+    @Accessor("persistenceRequired")
+    void zombiehorde$setPersistentFlag(boolean value);
 
-    @Accessor("persistent")
-    boolean mebahel$getPersistentFlag();
+    @Accessor("persistenceRequired")
+    boolean zombiehorde$getPersistentFlag();
 }

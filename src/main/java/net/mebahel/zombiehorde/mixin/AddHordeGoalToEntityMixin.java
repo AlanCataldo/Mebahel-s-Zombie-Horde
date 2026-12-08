@@ -2,38 +2,38 @@ package net.mebahel.zombiehorde.mixin;
 
 import net.mebahel.zombiehorde.entity.ai.BreakGlassGoal;
 import net.mebahel.zombiehorde.entity.ai.ModHordeGoal;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.mebahel.zombiehorde.config.HordeMemberModConfig;
 import net.mebahel.zombiehorde.config.ZombieHordeModConfig;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ai.goal.GoalSelector;
-import net.minecraft.entity.mob.MobEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public abstract class AddHordeGoalToEntityMixin {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void addPatrolGoal(CallbackInfo ci) {
-        MobEntity mobEntity = (MobEntity) (Object) this;
+        Mob mobEntity = (Mob) (Object) this;
 
         // Vérifie si l’EntityType de cette entité est dans la liste de configuration
         EntityType<?> entityType = mobEntity.getType();
-        String entityId = EntityType.getId(entityType).toString();
+        String entityId = EntityType.getKey(entityType).toString();
 
         if (isEntityInHordeConfig(entityId)) {
             // Utilise un accessor pour obtenir goalSelector et ajoute le ModHordeGoal
             GoalSelector goalSelector = ((MobEntityAccessor) mobEntity).getGoalSelector();
             if (ZombieHordeModConfig.hordeMemberBreakGlass && ZombieHordeModConfig.hordeMemberBreakFence)
-                goalSelector.add(1, new BreakGlassGoal(mobEntity, true, true));
+                goalSelector.addGoal(1, new BreakGlassGoal(mobEntity, true, true));
             else if (!ZombieHordeModConfig.hordeMemberBreakGlass && ZombieHordeModConfig.hordeMemberBreakFence)
-                goalSelector.add(1, new BreakGlassGoal(mobEntity, false, true));
+                goalSelector.addGoal(1, new BreakGlassGoal(mobEntity, false, true));
             else if (ZombieHordeModConfig.hordeMemberBreakGlass && !ZombieHordeModConfig.hordeMemberBreakFence)
-                goalSelector.add(1, new BreakGlassGoal(mobEntity, true, false));
-            goalSelector.add(4, new ModHordeGoal(mobEntity, 0.93, 0.93));
+                goalSelector.addGoal(1, new BreakGlassGoal(mobEntity, true, false));
+            goalSelector.addGoal(4, new ModHordeGoal(mobEntity, 0.93, 0.93));
         }
     }
 

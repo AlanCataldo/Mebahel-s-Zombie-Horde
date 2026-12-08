@@ -1,7 +1,8 @@
 {
   "required": true,
   "package": "net.mebahel.zombiehorde.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
   "mixins": [
     "AddHordeGoalToEntityMixin",
     "EntityMixin",
@@ -13,5 +14,5 @@
   ],
   "injectors": {
     "defaultRequire": 1
-	}
+  }
 }

@@ -1,6 +1,9 @@
 plugins {
-	id 'fabric-loom' version '1.14.10'
+	id 'java'
+	id 'eclipse'
+	id 'idea'
 	id 'maven-publish'
+	id 'net.minecraftforge.gradle' version '[7.0.3,8)'
 }
 
 version = project.mod_version
@@ -10,58 +13,133 @@ base {
 	archivesName = project.archives_base_name
 }
 
+// Mojang livre Java 21 aux joueurs depuis 1.20.5 : on cible Java 21
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
+	withSourcesJar()
+}
+
+// config mixin du mod : Forge 1.21.1 tourne en noms officiels (Mojang), pas de refmap a generer
+def mixinConfigs = ["${project.mod_id}.mixins.json"]
+
+minecraft {
+	mappings channel: 'official', version: project.minecraft_version
+
+	runs {
+		configureEach {
+			// -PrunDir=... pour lancer ailleurs (ex. un dossier de test jetable). Par defaut run-forge-1.21.1 : run-forge garde les mondes et reglages
+			// de la branche 1.20.1-forge, qu'une partie en 1.21.1 convertirait sans retour
+			workingDir = layout.projectDirectory.dir(providers.gradleProperty('runDir').getOrElse('run-forge-1.21.1'))
+			systemProperty 'forge.logging.markers', 'REGISTRIES'
+			systemProperty 'forge.logging.console.level', 'debug'
+			systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+
+			// en dev le mod est charge depuis les dossiers de build (pas de manifest) : les configs mixin sont passees en arguments
+			mixinConfigs.each { args '--mixin.config', it }
+		}
+
+		register('client')
+
+		register('server') {
+			args '--nogui'
+		}
+
+		// serveur de tests : charge les mods et cree un monde sans EULA, puis s'arrete
+		register('gameTestServer') {
+			// ForgeGradle 7 ne pose pas ces proprietes : sans elles, les GameTests du mod ne sont pas inscrits ("No test functions were given")
+			systemProperty 'forge.enableGameTest', 'true'
+			systemProperty 'forge.gameTestServer', 'true'
+		}
+
+		// generateurs de donnees : le mod n'en a pas, mais la configuration charge les mods (constructeur, registres) sans serveur ni EULA
+		register('data') {
+			args '--mod', project.mod_id, '--all', '--output', file('build/generated-data/').absolutePath,
+					'--existing', file('src/main/resources/').absolutePath
+		}
+	}
+}
+
 repositories {
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	// GeckoLib : dependance de Mebahel's API, necessaire seulement pour lancer le jeu en dev
+	maven {
+		name = 'GeckoLib'
+		url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+		content {
+			includeGroupByRegex('software\\.bernie.*')
+			includeGroup('com.eliotlash.mclib')
+		}
+	}
 	maven {
 		name = 'Mebahel API'
 		url = 'https://gitlab.com/api/v4/projects/77311613/packages/maven'
-		content { includeGroup 'net.mebahelsapi' }
+		content {
+			includeGroup('net.mebahelsapi')
+		}
 	}
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
-}
-
-fabricApi {
-	configureDataGeneration()
+	// Mebahel's API Forge en cours de developpement (./gradlew publishToMavenLocal dans son depot), avant sa publication sur GitLab
+	mavenLocal {
+		content {
+			includeGroup('net.mebahelsapi')
+		}
+	}
+	mavenCentral()
 }
 
 dependencies {
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	modImplementation "net.mebahelsapi:mebahels-api:${project.mebahelsapi_version}"
-	
+	implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+	implementation "net.mebahelsapi:mebahels-api:${project.mebahelsapi_version}"
+	runtimeOnly "software.bernie.geckolib:geckolib-forge-${project.minecraft_version}:${project.geckolib_version}"
 }
 
-processResources {
-	inputs.property "version", project.version
+tasks.named('processResources', ProcessResources).configure {
+	var replaceProperties = [
+			minecraft_version         : project.minecraft_version,
+			minecraft_version_range   : project.minecraft_version_range,
+			forge_version             : project.forge_version,
+			forge_version_range       : project.forge_version_range,
+			loader_version_range      : project.loader_version_range,
+			mebahelsapi_version_range : project.mebahelsapi_version_range,
+			mod_id                    : project.mod_id,
+			mod_version               : project.mod_version,
+	]
+	inputs.properties replaceProperties
 
-	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+	filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+		expand replaceProperties
+	}
+}
+
+tasks.named('jar', Jar).configure {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName" }
+	}
+
+	manifest {
+		attributes([
+				'Specification-Title'     : project.mod_id,
+				'Specification-Vendor'    : 'Mebahel',
+				'Specification-Version'   : '1',
+				'Implementation-Title'    : project.name,
+				'Implementation-Version'  : project.version,
+				'Implementation-Vendor'   : 'Mebahel',
+				// en jeu, Forge lit les configs mixin du mod dans le manifest
+				'MixinConfigs'            : mixinConfigs.join(','),
+		])
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	options.encoding = 'UTF-8'
+	options.release = 21
 }
 
-java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
-}
-
-// Small executable checks keep the editor's data contract covered without a test framework.
+// Petites verifications executables de l'editeur de configuration (sans framework de test), comme sur Fabric
 sourceSets {
 	editorChecks {
 		compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -76,26 +154,16 @@ tasks.register('editorChecks', JavaExec) {
 }
 tasks.named('check') { dependsOn tasks.named('editorChecks') }
 
-jar {
-	from("LICENSE") {
-		rename { "${it}_${project.base.archivesName.get()}"}
-	}
-}
-
-// configure the maven publication
 publishing {
 	publications {
 		create("mavenJava", MavenPublication) {
+			groupId = project.maven_group
 			artifactId = project.archives_base_name
-			from components.java
-		}
-	}
+			version = project.mod_version
 
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
+			// Forge 1.21.1 tourne en noms officiels (Mojang) : le jar est publie tel quel, sans reobf
+			artifact(tasks.jar)
+			artifact(tasks.sourcesJar)
+		}
 	}
 }

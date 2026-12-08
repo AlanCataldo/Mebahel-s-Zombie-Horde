@@ -2,7 +2,8 @@ package net.mebahel.zombiehorde.client;
 
 import com.google.gson.*;
 import net.mebahel.zombiehorde.config.HordeTemplates;
-import net.minecraft.client.gui.screen.*;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -47,10 +48,10 @@ final class HordeCreatorScreen extends HordeFormScreen {
         action("Réglages avancés","Facultatif : ajustez les poids pour rendre une horde plus rare.",advanced?"Masquer":"Afficher",()->{advanced=!advanced;rebuild();});
         if(advanced)number(horde,"weight","Fréquence relative","1 = normale ; 2 = deux fois plus fréquente qu’une horde de poids 1.",1,1000000,false);
     }
-    private void preset(String model,String name,String hint){action(name,hint,"Utiliser ce modèle",()->client.setScreen(new ConfirmScreen(yes->{if(yes){horde=HordeTemplates.create(model);invalid.clear();status="Modèle prêt. Cliquez sur Suivant pour choisir les créatures.";}client.setScreen(this);},TextHelper.text("Utiliser ce modèle ?"),TextHelper.text("Le contenu actuel de cette nouvelle horde sera remplacé."))));}
+    private void preset(String model,String name,String hint){action(name,hint,"Utiliser ce modèle",()->minecraft.setScreen(new ConfirmScreen(yes->{if(yes){horde=HordeTemplates.create(model);invalid.clear();status="Modèle prêt. Cliquez sur Suivant pour choisir les créatures.";}minecraft.setScreen(this);},TextHelper.text("Utiliser ce modèle ?"),TextHelper.text("Le contenu actuel de cette nouvelle horde sera remplacé."))));}
     private void composition(){
         info("Qui fait partie de cette horde ?","Chaque membre est choisi parmi ces créatures selon sa proportion.");
-        action("Ajouter un type de créature","Choisissez son nom dans la liste ; aucun identifiant à saisir.","+ Choisir une créature",()->client.setScreen(new HordeRegistryPicker(this,"id",id->{mobs().add(HordeTemplates.creature(id));status="Créature ajoutée. Son équipement peut maintenant être personnalisé.";})));
+        action("Ajouter un type de créature","Choisissez son nom dans la liste ; aucun identifiant à saisir.","+ Choisir une créature",()->minecraft.setScreen(new HordeRegistryPicker(this,"id",id->{mobs().add(HordeTemplates.creature(id));status="Créature ajoutée. Son équipement peut maintenant être personnalisé.";})));
         for(int i=0;i<mobs().size();i++){
             int index=i;JsonObject mob=mobs().get(i).getAsJsonObject();
             action(TextHelper.entity(mob.get("id").getAsString()),TextHelper.share(mob,mobs())+" des membres en moyenne · équipement modifiable","Configurer",()->resetScroll(()->{mobIndex=index;equipment="general";}));
@@ -64,10 +65,10 @@ final class HordeCreatorScreen extends HordeFormScreen {
         JsonObject mob=mob();String name=TextHelper.entity(mob.get("id").getAsString());
         if(equipment.equals("general")){
             info(name,"Vous modifiez uniquement ce type de créature dans cette horde.");
-            action("Changer la créature","Les réglages d’équipement et de proportion sont conservés.","Choisir…",()->client.setScreen(new HordeRegistryPicker(this,"id",id->mob.addProperty("id",id))));
+            action("Changer la créature","Les réglages d’équipement et de proportion sont conservés.","Choisir…",()->minecraft.setScreen(new HordeRegistryPicker(this,"id",id->mob.addProperty("id",id))));
             action("Armure","Automatique : conserve l’équipement prévu par le système du mod.",mob.has("armor")?"Personnalisée":"Automatique",()->{
                 if(!mob.has("armor")){JsonObject armor=new JsonObject();for(String slot:List.of("head","chest","legs","feet"))armor.add(slot,new JsonArray());mob.add("armor",armor);rebuild();}
-                else client.setScreen(new ConfirmScreen(yes->{if(yes){mob.remove("armor");mob.remove("spawnWithArmorProbability");}client.setScreen(this);},TextHelper.text("Rétablir l’armure automatique ?"),TextHelper.text("Les listes d’armures personnalisées de cette créature seront effacées.")));
+                else minecraft.setScreen(new ConfirmScreen(yes->{if(yes){mob.remove("armor");mob.remove("spawnWithArmorProbability");}minecraft.setScreen(this);},TextHelper.text("Rétablir l’armure automatique ?"),TextHelper.text("Les listes d’armures personnalisées de cette créature seront effacées.")));
             });
             if(mob.has("armor")){
                 action("Chance de porter une armure","Automatique : évolue avec la difficulté. Fixe : pourcentage de votre choix.",mob.has("spawnWithArmorProbability")?"Pourcentage fixe":"Selon la difficulté",()->{if(mob.has("spawnWithArmorProbability"))mob.remove("spawnWithArmorProbability");else mob.addProperty("spawnWithArmorProbability",1);rebuild();});
@@ -75,7 +76,7 @@ final class HordeCreatorScreen extends HordeFormScreen {
             }
             action("Retirer cette créature","Conservez au moins un type de créature dans la horde.","Retirer",()->{
                 if(mobs().size()==1){status="Ajoutez une autre créature avant de retirer la dernière.";return;}
-                client.setScreen(new ConfirmScreen(yes->{if(yes){invalid.remove(mob);mobs().remove(mobIndex);mobIndex=-1;scroll=0;}client.setScreen(this);},TextHelper.text("Retirer cette créature ?"),TextHelper.text(name)));
+                minecraft.setScreen(new ConfirmScreen(yes->{if(yes){invalid.remove(mob);mobs().remove(mobIndex);mobIndex=-1;scroll=0;}minecraft.setScreen(this);},TextHelper.text("Retirer cette créature ?"),TextHelper.text(name)));
             });return;
         }
         boolean weapon=equipment.equals("weapons");
@@ -88,7 +89,7 @@ final class HordeCreatorScreen extends HordeFormScreen {
         JsonObject container=weapon?mob:mob.getAsJsonObject("armor");
         if(!container.has(equipment))container.add(equipment,new JsonArray());
         JsonArray items=container.getAsJsonArray(equipment);
-        action("Ajouter un objet",weapon?"Choisissez une arme dans le catalogue.":"Choisissez une pièce adaptée à cet emplacement.","+ Choisir un objet",()->client.setScreen(new HordeRegistryPicker(this,"itemId",equipment,id->{JsonObject item=new JsonObject();item.addProperty("itemId",id);item.addProperty("weight",1);items.add(item);})));
+        action("Ajouter un objet",weapon?"Choisissez une arme dans le catalogue.":"Choisissez une pièce adaptée à cet emplacement.","+ Choisir un objet",()->minecraft.setScreen(new HordeRegistryPicker(this,"itemId",equipment,id->{JsonObject item=new JsonObject();item.addProperty("itemId",id);item.addProperty("weight",1);items.add(item);})));
         if(items.isEmpty())info("Aucun objet choisi",weapon?"Ajoutez une arme pour que le pourcentage d’équipement ait un effet.":"Ce membre de la horde ne portera rien à cet emplacement.");
         for(int i=0;i<items.size();i++){
             int index=i;JsonObject item=items.get(i).getAsJsonObject();String id=item.get("itemId").getAsString();
@@ -105,7 +106,7 @@ final class HordeCreatorScreen extends HordeFormScreen {
     }
     private void placeList(String key,String title,String add){
         JsonArray values=horde.getAsJsonArray(key);
-        action(title,key.equals("dimensions")?"Monde normal, Nether, End ou mondes ajoutés par vos mods.":"Laissez la liste vide pour autoriser tous les biomes.",add,()->client.setScreen(new HordeRegistryPicker(this,key,id->{boolean exists=false;for(JsonElement v:values)if(v.getAsString().equals(id))exists=true;if(!exists)values.add(id);})));
+        action(title,key.equals("dimensions")?"Monde normal, Nether, End ou mondes ajoutés par vos mods.":"Laissez la liste vide pour autoriser tous les biomes.",add,()->minecraft.setScreen(new HordeRegistryPicker(this,key,id->{boolean exists=false;for(JsonElement v:values)if(v.getAsString().equals(id))exists=true;if(!exists)values.add(id);})));
         for(int i=0;i<values.size();i++){
             int index=i;String id=values.get(i).getAsString();
             action(TextHelper.place(id),id,"Retirer",()->{if(key.equals("dimensions")&&values.size()==1){status="Conservez au moins un monde autorisé.";return;}values.remove(index);rebuild();});
@@ -125,7 +126,7 @@ final class HordeCreatorScreen extends HordeFormScreen {
     }
     @Override void footerButtons(){
         if(mobIndex>=0){footer("Retour aux créatures",0,1,()->{if(checkInputs())resetScroll(()->mobIndex=-1);},true);return;}
-        footer("Annuler",0,3,this::close,true);
+        footer("Annuler",0,3,this::onClose,true);
         footer("Précédent",1,3,()->changeStep(step-1),step>0);
         footer(step==3?"Valider cette horde":"Suivant",2,3,()->{if(step<3)changeStep(step+1);else finish();},true);
     }
@@ -133,10 +134,10 @@ final class HordeCreatorScreen extends HordeFormScreen {
         if(!checkInputs())return;
         if(mobs().isEmpty()||horde.getAsJsonArray("dimensions").isEmpty()){status="Choisissez au moins une créature et un monde.";return;}
         if(!horde.has("name")||horde.get("name").getAsString().isBlank())horde.addProperty("name","Ma horde");
-        apply.accept(horde.deepCopy());client.setScreen(parent);
+        apply.accept(horde.deepCopy());minecraft.setScreen(parent);
     }
-    @Override public void close(){
-        if(!horde.equals(initial)||!validInputs())client.setScreen(new ConfirmScreen(yes->client.setScreen(yes?parent:this),TextHelper.text("Abandonner cette modification ?"),TextHelper.text("La horde restera telle qu’elle était avant l’ouverture du créateur.")));
-        else client.setScreen(parent);
+    @Override public void onClose(){
+        if(!horde.equals(initial)||!validInputs())minecraft.setScreen(new ConfirmScreen(yes->minecraft.setScreen(yes?parent:this),TextHelper.text("Abandonner cette modification ?"),TextHelper.text("La horde restera telle qu’elle était avant l’ouverture du créateur.")));
+        else minecraft.setScreen(parent);
     }
 }

@@ -1,41 +1,48 @@
 package net.mebahel.zombiehorde.entity.custom;
 
 import net.mebahel.zombiehorde.config.ZombieHordeModConfig;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ai.goal.*;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.mob.ZombieEntity;
-import net.minecraft.entity.mob.ZombifiedPiglinEntity;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.entity.passive.MerchantEntity;
-import net.minecraft.entity.passive.TurtleEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MoveThroughVillageGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.Turtle;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.ZombifiedPiglin;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
 
-public class ZombieHordeEntity extends ZombieEntity {
-    public ZombieHordeEntity(EntityType<? extends ZombieHordeEntity> entityType, World world) {
+public class ZombieHordeEntity extends Zombie {
+    public ZombieHordeEntity(EntityType<? extends ZombieHordeEntity> entityType, Level world) {
         super(entityType, world);
-        this.setPersistent();
+        this.setPersistenceRequired();
     }
 
     public void setGlassBreakingProgress(BlockPos pos, int progress) {
-        if (this.getWorld() instanceof ServerWorld) {
-            ((ServerWorld) this.getWorld()).getServer().getPlayerManager().sendToAll(
-                    new BlockBreakingProgressS2CPacket(this.getId(), pos, progress)
+        if (this.level() instanceof ServerLevel) {
+            ((ServerLevel) this.level()).getServer().getPlayerList().broadcastAll(
+                    new ClientboundBlockDestructionPacket(this.getId(), pos, progress)
             );
         }
     }
@@ -44,8 +51,8 @@ public class ZombieHordeEntity extends ZombieEntity {
     private boolean patrolLeader;
     private boolean patrolling;
     private boolean wasInitiallyInPatrol = false;
-    public static final TrackedData<String> PATROL_UUID = DataTracker.registerData(ZombieHordeEntity.class,
-            TrackedDataHandlerRegistry.STRING);
+    public static final EntityDataAccessor<String> PATROL_UUID = SynchedEntityData.defineId(ZombieHordeEntity.class,
+            EntityDataSerializers.STRING);
 
     public void setPatrolTarget(BlockPos targetPos) {
         this.patrolTarget = targetPos;
@@ -78,7 +85,7 @@ public class ZombieHordeEntity extends ZombieEntity {
     }
 
     public boolean isAnyMemberAttacking() {
-        List<ZombieHordeEntity> patrolMembers = this.getWorld().getEntitiesByClass(ZombieHordeEntity.class, this.getBoundingBox().expand(16.0), e -> e.isPartOf(this));
+        List<ZombieHordeEntity> patrolMembers = this.level().getEntitiesOfClass(ZombieHordeEntity.class, this.getBoundingBox().inflate(16.0), e -> e.is(this));
         for (ZombieHordeEntity member : patrolMembers) {
             if (member.getTarget() != null) {
                 return true;
@@ -98,86 +105,86 @@ public class ZombieHordeEntity extends ZombieEntity {
     }
 
     public String getPatrolId() {
-        return this.dataTracker.get(PATROL_UUID);
+        return this.entityData.get(PATROL_UUID);
     }
 
     public void setPatrolId(String patrolId) {
-        this.dataTracker.set(PATROL_UUID, patrolId);
+        this.entityData.set(PATROL_UUID, patrolId);
     }
 
     public boolean isPartOfSamePatrol(ZombieHordeEntity other) {
-        return Objects.equals(this.dataTracker.get(PATROL_UUID), other.getPatrolId());
+        return Objects.equals(this.entityData.get(PATROL_UUID), other.getPatrolId());
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker(builder);
-        builder.add(PATROL_UUID, "");
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(PATROL_UUID, "");
     }
 
     @Override
-    protected boolean isAffectedByDaylight() {
+    protected boolean isSunBurnTick() {
         if (ZombieHordeModConfig.spawnInDaylight) {
             return false;
         }
-        return super.isAffectedByDaylight();
+        return super.isSunBurnTick();
     }
 
     @Override
-    protected void initGoals() {
-        this.goalSelector.add(0, new SwimGoal(this));
-        this.goalSelector.add(1, new BreakDoorGoal(this, zombie -> true));
-        this.goalSelector.add(8, new LookAtEntityGoal(this, PlayerEntity.class, 8.0F));
-        this.goalSelector.add(8, new LookAroundGoal(this));
-        this.initCustomGoals();
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(1, new BreakDoorGoal(this, zombie -> true));
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        this.addBehaviourGoals();
     }
     @Override
-    protected void initCustomGoals() {
+    protected void addBehaviourGoals() {
 
-        this.goalSelector.add(6, new MoveThroughVillageGoal(this, 1.0, true, 4, this::canBreakDoors));
-        this.goalSelector.add(7, new WanderAroundFarGoal(this, 1.0));
+        this.goalSelector.addGoal(6, new MoveThroughVillageGoal(this, 1.0, true, 4, this::canBreakDoors));
+        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 1.0));
 
-        this.targetSelector.add(1, (new RevengeGoal(this, new Class[0])).setGroupRevenge(new Class[]{ZombifiedPiglinEntity.class}));
-        this.targetSelector.add(2, new ActiveTargetGoal(this, PlayerEntity.class, true));
-        this.targetSelector.add(3, new ActiveTargetGoal(this, MerchantEntity.class, false));
-        this.targetSelector.add(3, new ActiveTargetGoal(this, IronGolemEntity.class, true));
-        this.targetSelector.add(5, new ActiveTargetGoal(this, TurtleEntity.class, 10, true, false, TurtleEntity.BABY_TURTLE_ON_LAND_FILTER));
+        this.targetSelector.addGoal(1, (new HurtByTargetGoal(this, new Class[0])).setAlertOthers(new Class[]{ZombifiedPiglin.class}));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal(this, Player.class, true));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal(this, AbstractVillager.class, false));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal(this, IronGolem.class, true));
+        this.targetSelector.addGoal(5, new NearestAttackableTargetGoal(this, Turtle.class, 10, true, false, Turtle.BABY_ON_LAND_SELECTOR));
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    public void addAdditionalSaveData(CompoundTag nbt) {
+        super.addAdditionalSaveData(nbt);
         nbt.putString("PatrolUUID", this.getPatrolId().toString());
         nbt.putBoolean("PatrolLeader", this.isPatrolLeader());
         nbt.putBoolean("Patrolling", this.isPatrolling());
         nbt.putBoolean("WasPatrolling", this.wasInitiallyInPatrol());
 
         if (this.getPatrolTarget() != null) {
-            nbt.put("PatrolTarget", NbtHelper.fromBlockPos(this.getPatrolTarget()));
+            nbt.put("PatrolTarget", NbtUtils.writeBlockPos(this.getPatrolTarget()));
         }
     }
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.dataTracker.set(PATROL_UUID, nbt.getString("PatrolUUID"));
+    public void readAdditionalSaveData(CompoundTag nbt) {
+        super.readAdditionalSaveData(nbt);
+        this.entityData.set(PATROL_UUID, nbt.getString("PatrolUUID"));
         this.setPatrolLeader(nbt.getBoolean("PatrolLeader"));
         this.setPatrolling(nbt.getBoolean("Patrolling"));
         this.setWasInitiallyInPatrol(nbt.getBoolean("WasPatrolling"));
 
-        NbtHelper.toBlockPos(nbt, "PatrolTarget").ifPresent(this::setPatrolTarget);
+        NbtUtils.readBlockPos(nbt, "PatrolTarget").ifPresent(this::setPatrolTarget);
     }
 
     @Override
     public boolean canBreakDoors() {
         return true;
     }
-    public static DefaultAttributeContainer.Builder createZombieAttributes() {
-        return HostileEntity.createHostileAttributes()
-                .add(EntityAttributes.GENERIC_FOLLOW_RANGE, 35.0)
-                .add(EntityAttributes.GENERIC_MAX_HEALTH, 20.0)
-                .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.23F)
-                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 3.0)
-                .add(EntityAttributes.GENERIC_ARMOR, 2.0)
-                .add(EntityAttributes.ZOMBIE_SPAWN_REINFORCEMENTS);
+    public static AttributeSupplier.Builder createAttributes() {
+        return Monster.createMonsterAttributes()
+                .add(Attributes.FOLLOW_RANGE, 35.0)
+                .add(Attributes.MAX_HEALTH, 20.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.23F)
+                .add(Attributes.ATTACK_DAMAGE, 3.0)
+                .add(Attributes.ARMOR, 2.0)
+                .add(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
     }
 }

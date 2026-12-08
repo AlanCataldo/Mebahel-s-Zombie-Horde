@@ -1,32 +1,56 @@
 package net.mebahel.zombiehorde.config;
 
-import net.fabricmc.fabric.api.networking.v1.*;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
+import net.mebahel.zombiehorde.platform.ServerLifecycleEvents;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.mebahel.zombiehorde.MebahelZombieHorde;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.network.ChannelBuilder;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.SimpleChannel;
 
+/**
+ * Envoie la configuration du serveur aux clients (a la connexion et apres un rechargement). Sur Forge, le paquet Fabric
+ * {@code mebahel-zombie-horde:config_snapshot} passe par un SimpleChannel du meme nom.
+ * <p>
+ * Le canal est obligatoire des deux cotes (pas d'{@code optional()}) : le mod ajoute des donnees synchronisees a toutes les entites
+ * vivantes, un client sans le mod (ou d'une autre version) serait desynchronise. Forge le refuse donc a la connexion.
+ */
 public final class HordeConfigSync {
+    public static final ResourceLocation SYNC = ResourceLocation.fromNamespaceAndPath(MebahelZombieHorde.MOD_ID,"config_snapshot");
+    public static final int MAX_LENGTH = 1000000;
+    private static final SimpleChannel CHANNEL = ChannelBuilder.named(SYNC)
+            .networkProtocolVersion(1)
+            .simpleChannel();
     static MinecraftServer server;
-    public record Snapshot(String json) implements CustomPayload {
-        public static final Id<Snapshot> ID = new Id<>(Identifier.of(MebahelZombieHorde.MOD_ID,"config_snapshot"));
-        public static final PacketCodec<RegistryByteBuf, Snapshot> CODEC = PacketCodec.tuple(PacketCodecs.string(1000000), Snapshot::json, Snapshot::new);
-        @Override public Id<? extends CustomPayload> getId() { return ID; }
+
+    record Snapshot(String json) {
+        void write(FriendlyByteBuf out) {out.writeUtf(json,MAX_LENGTH);}
+        static Snapshot read(FriendlyByteBuf in) {return new Snapshot(in.readUtf(MAX_LENGTH));}
     }
+
     public static void register() {
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(s -> server=s);
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(s -> server=null);
-        PayloadTypeRegistry.playS2C().register(Snapshot.ID,Snapshot.CODEC);
-        ServerPlayConnectionEvents.JOIN.register((handler,sender,server) -> send(handler.player));
+        ServerLifecycleEvents.SERVER_STARTED.register(s -> server=s);
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> server=null);
+        // recu sur le client : la valeur est rangee sur le thread du jeu (Fabric : context.client().execute)
+        CHANNEL.messageBuilder(Snapshot.class,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(Snapshot::write)
+                .decoder(Snapshot::read)
+                .consumerMainThread((packet,context) -> HordeConfigEditor.serverSnapshot=packet.json())
+                .add();
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if(event.getEntity() instanceof ServerPlayer player)send(player);
+        });
     }
-    private static void send(ServerPlayerEntity player) {
-        if (ServerPlayNetworking.canSend(player,Snapshot.ID)) ServerPlayNetworking.send(player,new Snapshot(new HordeConfigEditor().current()));
+    private static void send(ServerPlayer player) {
+        if(player.connection==null||!CHANNEL.isRemotePresent(player.connection.getConnection()))return;
+        CHANNEL.send(new Snapshot(new HordeConfigEditor().current()),PacketDistributor.PLAYER.with(player));
     }
     public static void syncAll(MinecraftServer server) {
-        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) send(p);
+        for(ServerPlayer player:server.getPlayerList().getPlayers())send(player);
     }
 }

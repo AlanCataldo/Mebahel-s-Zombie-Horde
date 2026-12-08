@@ -1,6 +1,6 @@
 package net.mebahel.zombiehorde.client;
 
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 /** Small draggable scrollbar. Pixel mode supports smooth creator pickers. */
 final class CreatorScrollbar {
@@ -60,13 +60,13 @@ final class CreatorScrollbar {
         return wasDragging;
     }
 
-    void render(DrawContext context, int mouseX, int mouseY) {
+    void render(GuiGraphics context, int mouseX, int mouseY) {
         if (max == 0) return;
         boolean hovered = mouseX >= x && mouseX < x + 8 && mouseY >= top && mouseY < top + height;
         renderStyled(context, x, top, height, thumbTop(), thumbHeight(), 8, hovered, dragging);
     }
 
-    static void renderStyled(DrawContext context, int x, int top, int height,
+    static void renderStyled(GuiGraphics context, int x, int top, int height,
                              int thumbTop, int thumbHeight, int width, boolean hovered, boolean dragging) {
         int center = x + width / 2;
         context.fill(center - 3, top, center + 3, top + height, 0xCC121820);
