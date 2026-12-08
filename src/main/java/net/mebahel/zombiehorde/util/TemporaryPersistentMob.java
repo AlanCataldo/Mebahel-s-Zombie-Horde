@@ -1,6 +1,6 @@
 package net.mebahel.zombiehorde.util;
 
 public interface TemporaryPersistentMob {
-    void mebahel$setPersistentUntil(long tick);
-    long mebahel$getPersistentUntil();
+    void zombiehorde$setPersistentUntil(long tick);
+    long zombiehorde$getPersistentUntil();
 }

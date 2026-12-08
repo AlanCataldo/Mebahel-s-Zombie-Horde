@@ -1,9 +1,9 @@
 package net.mebahel.zombiehorde.util;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.world.PersistentState;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.saveddata.SavedData;
 
-public class ModDifficultyState extends PersistentState {
+public class ModDifficultyState extends SavedData {
     private int difficultyLevel;
 
     public ModDifficultyState(int difficultyLevel) {
@@ -16,16 +16,16 @@ public class ModDifficultyState extends PersistentState {
 
     public void setDifficultyLevel(int difficultyLevel) {
         this.difficultyLevel = difficultyLevel;
-        this.markDirty();
+        this.setDirty();
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public CompoundTag save(CompoundTag nbt) {
         nbt.putInt("difficultyLevel", difficultyLevel);
         return nbt;
     }
 
-    public static ModDifficultyState fromNbt(NbtCompound nbt) {
+    public static ModDifficultyState fromNbt(CompoundTag nbt) {
         return new ModDifficultyState(nbt.getInt("difficultyLevel"));
     }
 }

@@ -43,3 +43,8 @@ replay_*.log
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# loaders
+run-forge/
+run-forge-1.21.1/
+run-neoforge/

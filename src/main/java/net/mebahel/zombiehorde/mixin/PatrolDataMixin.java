@@ -1,11 +1,11 @@
 package net.mebahel.zombiehorde.mixin;
 
 import net.mebahel.zombiehorde.util.IPatrolData;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,59 +15,59 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Entity.class)
 public abstract class PatrolDataMixin implements IPatrolData {
     @Shadow
-    protected DataTracker dataTracker;
+    protected SynchedEntityData entityData;
 
-    private static final TrackedData<Boolean> HORDE_PATROL_LEADER = DataTracker.registerData(Entity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<BlockPos> HORDE_PATROL_TARGET = DataTracker.registerData(Entity.class, TrackedDataHandlerRegistry.BLOCK_POS);
-    private static final TrackedData<Boolean> HORDE_PATROLLING = DataTracker.registerData(Entity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<String> HORDE_PATROL_ID = DataTracker.registerData(Entity.class, TrackedDataHandlerRegistry.STRING);
+    private static final EntityDataAccessor<Boolean> ZOMBIEHORDE_PATROL_LEADER = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<BlockPos> ZOMBIEHORDE_PATROL_TARGET = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Boolean> ZOMBIEHORDE_PATROLLING = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> ZOMBIEHORDE_PATROL_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.STRING);
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void initPatrolData(CallbackInfo ci) {
-        dataTracker.startTracking(HORDE_PATROL_LEADER, false);
-        dataTracker.startTracking(HORDE_PATROL_TARGET, BlockPos.ORIGIN);
-        dataTracker.startTracking(HORDE_PATROLLING, false);
-        dataTracker.startTracking(HORDE_PATROL_ID, ""); // Initialise avec un ID de patrouille vide
+        entityData.define(ZOMBIEHORDE_PATROL_LEADER, false);
+        entityData.define(ZOMBIEHORDE_PATROL_TARGET, BlockPos.ZERO);
+        entityData.define(ZOMBIEHORDE_PATROLLING, false);
+        entityData.define(ZOMBIEHORDE_PATROL_ID, ""); // Initialise avec un ID de patrouille vide
     }
 
     @Override
     public void setHordeEntityPatrolLeader(boolean isLeader) {
-        this.dataTracker.set(HORDE_PATROL_LEADER, isLeader);
+        this.entityData.set(ZOMBIEHORDE_PATROL_LEADER, isLeader);
     }
 
     @Override
     public boolean isHordeEntityPatrolLeader() {
-        return this.dataTracker.get(HORDE_PATROL_LEADER);
+        return this.entityData.get(ZOMBIEHORDE_PATROL_LEADER);
     }
 
     @Override
     public void setHordeEntityPatrolTarget(BlockPos target) {
-        this.dataTracker.set(HORDE_PATROL_TARGET, target);
+        this.entityData.set(ZOMBIEHORDE_PATROL_TARGET, target);
     }
 
     @Override
     public BlockPos getHordeEntityPatrolTarget() {
-        return this.dataTracker.get(HORDE_PATROL_TARGET);
+        return this.entityData.get(ZOMBIEHORDE_PATROL_TARGET);
     }
 
     @Override
     public void setHordeEntityPatrolling(boolean patrolling) {
-        this.dataTracker.set(HORDE_PATROLLING, patrolling);
+        this.entityData.set(ZOMBIEHORDE_PATROLLING, patrolling);
     }
 
     @Override
     public boolean isHordeEntityPatrolling() {
-        return this.dataTracker.get(HORDE_PATROLLING);
+        return this.entityData.get(ZOMBIEHORDE_PATROLLING);
     }
 
     @Override
     public void setHordeEntityPatrolId(String patrolId) {
-        this.dataTracker.set(HORDE_PATROL_ID, patrolId);
+        this.entityData.set(ZOMBIEHORDE_PATROL_ID, patrolId);
     }
 
     @Override
     public String getHordeEntityPatrolId() {
-        return this.dataTracker.get(HORDE_PATROL_ID);
+        return this.entityData.get(ZOMBIEHORDE_PATROL_ID);
     }
 
     @Override

@@ -1,7 +1,8 @@
 package net.mebahel.zombiehorde.client;
 
 import com.google.gson.*;
-import net.minecraft.client.gui.screen.*;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
 
 /** Same layout and sections as QuestConfigScreen, with Horde-specific explanatory copy. */
 public final class HordeConfigScreen extends HordeFormScreen {
@@ -40,14 +41,14 @@ public final class HordeConfigScreen extends HordeFormScreen {
         }
     }
     @Override void footerButtons() {
-        footer("Créer et modifier les hordes",0,3,()->{if(checkInputs())client.setScreen(new HordeLibraryScreen(this,draft,()->client.setScreen(parent)));},!draft.saving);
-        footer("Annuler",1,3,this::close,!draft.saving);
-        footer(draft.saving?"Enregistrement…":"Enregistrer",2,3,()->{if(checkInputs())draft.save(s->{status=s;rebuild();},()->client.setScreen(parent));},draft.canSave());
+        footer("Créer et modifier les hordes",0,3,()->{if(checkInputs())minecraft.setScreen(new HordeLibraryScreen(this,draft,()->minecraft.setScreen(parent)));},!draft.saving);
+        footer("Annuler",1,3,this::onClose,!draft.saving);
+        footer(draft.saving?"Enregistrement…":"Enregistrer",2,3,()->{if(checkInputs())draft.save(s->{status=s;rebuild();},()->minecraft.setScreen(parent));},draft.canSave());
         if(draft.original==null)status="Ouvrez un monde pour modifier sa configuration.";
     }
-    @Override public void close() {
+    @Override public void onClose() {
         if(draft.saving)return;
-        if(draft.dirty()||!validInputs())client.setScreen(new ConfirmScreen(yes->client.setScreen(yes?parent:this),TextHelper.text("Abandonner les modifications ?"),TextHelper.text("Les changements non enregistrés seront perdus.")));
-        else client.setScreen(parent);
+        if(draft.dirty()||!validInputs())minecraft.setScreen(new ConfirmScreen(yes->minecraft.setScreen(yes?parent:this),TextHelper.text("Abandonner les modifications ?"),TextHelper.text("Les changements non enregistrés seront perdus.")));
+        else minecraft.setScreen(parent);
     }
 }

@@ -4,7 +4,7 @@ import com.google.gson.*;
 import net.mebahel.zombiehorde.config.HordeConfigEditor;
 import net.mebahel.zombiehorde.MebahelZombieHorde;
 import net.mebahelsapi.client.config.MebahelConfigClient;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import java.util.function.Consumer;
 
 final class HordeEditorDraft {
@@ -17,7 +17,7 @@ final class HordeEditorDraft {
         try {HordeConfigEditor.check(root);} catch(RuntimeException e) {status.accept(e.getMessage());return;}
         if(!canSave()) {status.accept("Connectez-vous à un monde avec les droits opérateur.");return;}
         saving=true;status.accept("Enregistrement sur le serveur…");
-        MebahelConfigClient.submit(MebahelZombieHorde.MOD_ID,HordeConfigEditor.GSON.toJson(root)).whenComplete((result,error) -> MinecraftClient.getInstance().execute(() -> {
+        MebahelConfigClient.submit(MebahelZombieHorde.LOADER_ID,HordeConfigEditor.GSON.toJson(root)).whenComplete((result,error) -> Minecraft.getInstance().execute(() -> {
             saving=false;
             if(error!=null) status.accept("Enregistrement impossible. Le brouillon est conservé.");
             else if(result.success()) success.run();

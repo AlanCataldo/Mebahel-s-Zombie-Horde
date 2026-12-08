@@ -2,6 +2,8 @@
   "required": true,
   "package": "net.mebahel.zombiehorde.mixin",
   "compatibilityLevel": "JAVA_17",
+  "refmap": "mebahelzombiehorde.refmap.json",
+  "minVersion": "0.8",
   "mixins": [
     "AddHordeGoalToEntityMixin",
     "HordeEntityAffectedByDayLightMixin",
@@ -12,5 +14,5 @@
   ],
   "injectors": {
     "defaultRequire": 1
-	}
+  }
 }
